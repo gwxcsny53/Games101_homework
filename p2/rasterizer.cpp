@@ -8,6 +8,7 @@
 #include "rasterizer.hpp"
 #include <opencv2/opencv.hpp>
 #include <math.h>
+#include <limits>
 
 
 rst::pos_buf_id rst::rasterizer::load_positions(const std::vector<Eigen::Vector3f> &positions)
@@ -34,6 +35,8 @@ rst::col_buf_id rst::rasterizer::load_colors(const std::vector<Eigen::Vector3f> 
     return {id};
 }
 
+
+
 auto to_vec4(const Eigen::Vector3f& v3, float w = 1.0f)
 {
     return Vector4f(v3.x(), v3.y(), v3.z(), w);
@@ -54,15 +57,16 @@ static bool insideTriangle(float x, float y, const Vector3f* _v)
     Eigen::Vector3f CP(x-_v[2].x(),y-_v[2].y(),0.0f);
 
     float AB_AP,BC_BP,CA_CP;
-    AB_AP = AB[1]*AP[2]-AB[2]*AP[1]+AB[2]*AP[0]-AB[0]*AP[2]+AB[0]*AP[1]-AB[1]*AP[0];
+    AB_AP =AB[0]*AP[1]-AB[1]*AP[0];
 
-    BC_BP = BC[1]*BP[2]-BC[2]*BP[1]+BC[2]*BP[0]-BC[0]*BP[2]+BC[0]*BP[1]-BC[1]*BP[0];
+    BC_BP = BC[0]*BP[1]-BC[1]*BP[0];
 
-    CA_CP = CA[1]*CP[2]-CA[2]*CP[1]+CA[2]*CP[0]-CA[0]*CP[2]+CA[0]*CP[1]-CA[1]*CP[0];
+    CA_CP = CA[0]*CP[1]-CA[1]*CP[0];
 
-    if(AB_AP*BC_BP<0 ||BC_BP*CA_CP<0 || AB_AP*AB_AP<0){
+    if(AB_AP*BC_BP<0 ||BC_BP*CA_CP<0 || AB_AP*CA_CP<0){
         return false;
     }
+
     return true;
     
 }
@@ -125,12 +129,12 @@ void rst::rasterizer::draw(pos_buf_id pos_buffer, ind_buf_id ind_buffer, col_buf
 }
 
 int getBoundingBoxMin(float x, float y, float z){
-    float min = std::min({x,y,z});
+    float min = std::max(0.0f,std::min({x,y,z}));
     return floor(min);
 }
 
 int getBoundingBoxMax(float x, float y, float z){
-    float max = std::max({x,y,z});
+    float max = std::min(std::max({x,y,z}),700.0f)  ;
     return ceil(max) ;
 }
 
@@ -146,13 +150,31 @@ void rst::rasterizer::rasterize_triangle(const Triangle& t) {
     
     // TODO : Find out the bounding box of current triangle.
     // iterate through the pixel and find if the current pixel is inside the triangle
+    std::vector<std::vector<float>> zbuffer(
+        700,
+        std::vector<float>(700,std::numeric_limits<float>::infinity())
+    );
 
+    Vector3f color = t.getColor();
 
     for(int x = boxMinX; x <= boxMaxX;x++){
         for(int y = boxMinY; y <= boxMaxY; y++){
-            bool isInsideTriangle = insideTriangle(x,y,t.v);
+            bool isInsideTriangle = insideTriangle(x+0.5,y+0.5,t.v);
             if(isInsideTriangle){
+                // Barycentric 2D in Triangle
+                auto[alpha, beta, gamma] = computeBarycentric2D(x, y, t.v);
 
+                float w_reciprocal = 1.0/(alpha / v[0].w() + beta / v[1].w() + gamma / v[2].w());
+
+                float z_interpolated = alpha * v[0].z() / v[0].w() + beta * v[1].z() / v[1].w() + gamma * v[2].z() / v[2].w();
+
+                z_interpolated *= w_reciprocal;
+
+                if(z_interpolated < zbuffer[x][y]){
+                    Eigen::Vector3f point(x,y,0.0f);
+                    set_pixel(point,color);
+                    zbuffer[x][y] = z_interpolated;
+                }
             }
         }
     }
@@ -163,6 +185,7 @@ void rst::rasterizer::rasterize_triangle(const Triangle& t) {
     //float w_reciprocal = 1.0/(alpha / v[0].w() + beta / v[1].w() + gamma / v[2].w());
     //float z_interpolated = alpha * v[0].z() / v[0].w() + beta * v[1].z() / v[1].w() + gamma * v[2].z() / v[2].w();
     //z_interpolated *= w_reciprocal;
+    
 
     // TODO : set the current pixel (use the set_pixel function) to the color of the triangle (use getColor function) if it should be painted.
 }
