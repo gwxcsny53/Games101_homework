@@ -30,8 +30,31 @@ Eigen::Matrix4f get_model_matrix(float rotation_angle)
 
 Eigen::Matrix4f get_projection_matrix(float eye_fov, float aspect_ratio, float zNear, float zFar)
 {
-    // TODO: Copy-paste your implementation from the previous assignment.
-    Eigen::Matrix4f projection;
+
+    Eigen::Matrix4f projection = Eigen::Matrix4f::Identity();
+
+    float n = -zNear;
+    float f = -zFar;
+
+    float height = tan(eye_fov / 2.0 / 180.0 * acos(-1)) * zNear * 2;
+    float width = aspect_ratio * height;
+    float deep = zFar - zNear;
+
+    Eigen::Matrix4f M_persp_ortho;
+    M_persp_ortho << n, 0, 0, 0,
+        0, n, 0, 0,
+        0, 0, n + f, -n * f,
+        0, 0, 1, 0;
+
+    Eigen::Matrix4f M_translate = Eigen::Matrix4f::Identity();
+    M_translate(2, 3) = -(n + f) / 2.0f;
+
+    Eigen::Matrix4f M_scale = Eigen::Matrix4f::Identity();
+    M_scale(0, 0) = 2.0f / width;
+    M_scale(1, 1) = 2.0f / height;
+    M_scale(2, 2) = 2.0f / deep;
+
+    projection = M_scale * M_translate * M_persp_ortho;
 
     return projection;
 }
