@@ -106,7 +106,7 @@ void rst::rasterizer::draw(pos_buf_id pos_buffer, ind_buf_id ind_buffer, col_buf
         {
             vert.x() = 0.5*width*(vert.x()+1.0);
             vert.y() = 0.5*height*(vert.y()+1.0);
-            vert.z() = vert.z() * f1 + f2;
+            vert.z() = -vert.z() * f1 + f2;
         }
 
         for (int i = 0; i < 3; ++i)
@@ -134,7 +134,7 @@ int getBoundingBoxMin(float x, float y, float z){
 }
 
 int getBoundingBoxMax(float x, float y, float z){
-    float max = std::min(std::max({x,y,z}),700.0f)  ;
+    float max = std::min(std::max({x,y,z}),699.0f)  ;
     return ceil(max) ;
 }
 
@@ -150,19 +150,16 @@ void rst::rasterizer::rasterize_triangle(const Triangle& t) {
     
     // TODO : Find out the bounding box of current triangle.
     // iterate through the pixel and find if the current pixel is inside the triangle
-    std::vector<std::vector<float>> zbuffer(
-        700,
-        std::vector<float>(700,std::numeric_limits<float>::infinity())
-    );
-
     Vector3f color = t.getColor();
 
-    for(int x = boxMinX; x <= boxMaxX;x++){
-        for(int y = boxMinY; y <= boxMaxY; y++){
-            bool isInsideTriangle = insideTriangle(x+0.5,y+0.5,t.v);
+    for(int x = boxMinX; x < boxMaxX;x++){
+        for(int y = boxMinY; y < boxMaxY; y++){
+            float px = x + 0.5f;
+            float py = y + 0.5f;
+            bool isInsideTriangle = insideTriangle(px,py,t.v);
             if(isInsideTriangle){
                 // Barycentric 2D in Triangle
-                auto[alpha, beta, gamma] = computeBarycentric2D(x, y, t.v);
+                auto[alpha, beta, gamma] = computeBarycentric2D(px, py, t.v);
 
                 float w_reciprocal = 1.0/(alpha / v[0].w() + beta / v[1].w() + gamma / v[2].w());
 
@@ -170,10 +167,12 @@ void rst::rasterizer::rasterize_triangle(const Triangle& t) {
 
                 z_interpolated *= w_reciprocal;
 
-                if(z_interpolated < zbuffer[x][y]){
+                int depth_index = get_index(x,y);
+
+                if(z_interpolated < depth_buf[depth_index]){
                     Eigen::Vector3f point(x,y,0.0f);
                     set_pixel(point,color);
-                    zbuffer[x][y] = z_interpolated;
+                    depth_buf[depth_index] = z_interpolated;
                 }
             }
         }
