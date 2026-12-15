@@ -40,10 +40,31 @@ auto to_vec4(const Eigen::Vector3f& v3, float w = 1.0f)
 }
 
 
-static bool insideTriangle(int x, int y, const Vector3f* _v)
+static bool insideTriangle(float x, float y, const Vector3f* _v)
 {   
     // TODO : Implement this function to check if the point (x, y) is inside the triangle represented by _v[0], _v[1], _v[2]
 
+    Eigen::Vector3f AB,BC,CA;
+    AB = _v[1] - _v[0];
+    BC = _v[2] - _v[1];
+    CA = _v[0] - _v[2];
+
+    Eigen::Vector3f AP(x-_v[0].x(),y-_v[0].y(),0.0f);
+    Eigen::Vector3f BP(x-_v[1].x(),y-_v[1].y(),0.0f);
+    Eigen::Vector3f CP(x-_v[2].x(),y-_v[2].y(),0.0f);
+
+    float AB_AP,BC_BP,CA_CP;
+    AB_AP = AB[1]*AP[2]-AB[2]*AP[1]+AB[2]*AP[0]-AB[0]*AP[2]+AB[0]*AP[1]-AB[1]*AP[0];
+
+    BC_BP = BC[1]*BP[2]-BC[2]*BP[1]+BC[2]*BP[0]-BC[0]*BP[2]+BC[0]*BP[1]-BC[1]*BP[0];
+
+    CA_CP = CA[1]*CP[2]-CA[2]*CP[1]+CA[2]*CP[0]-CA[0]*CP[2]+CA[0]*CP[1]-CA[1]*CP[0];
+
+    if(AB_AP*BC_BP<0 ||BC_BP*CA_CP<0 || AB_AP*AB_AP<0){
+        return false;
+    }
+    return true;
+    
 }
 
 static std::tuple<float, float, float> computeBarycentric2D(float x, float y, const Vector3f* v)
@@ -103,6 +124,16 @@ void rst::rasterizer::draw(pos_buf_id pos_buffer, ind_buf_id ind_buffer, col_buf
     }
 }
 
+int getBoundingBoxMin(float x, float y, float z){
+    float min = std::min({x,y,z});
+    return floor(min);
+}
+
+int getBoundingBoxMax(float x, float y, float z){
+    float max = std::max({x,y,z});
+    return ceil(max) ;
+}
+
 //Screen space rasterization
 void rst::rasterizer::rasterize_triangle(const Triangle& t) {
     auto v = t.toVector4();
@@ -134,16 +165,6 @@ void rst::rasterizer::rasterize_triangle(const Triangle& t) {
     //z_interpolated *= w_reciprocal;
 
     // TODO : set the current pixel (use the set_pixel function) to the color of the triangle (use getColor function) if it should be painted.
-}
-
-int getBoundingBoxMin(float x, float y, float z){
-    float min = std::min(x,y,z);
-    return floor(min);
-}
-
-int getBoundingBoxMax(float x, float y, float z){
-    float max = std::max(x,y,z);
-    return ceil(max) ;
 }
 
 
